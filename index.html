@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Aplicativo mobile-first para lembrar seus remédios diários, registrar horários tomados e acompanhar o histórico dos últimos 15 dias diretamente no navegador.">
+  <meta name="theme-color" content="#0F766E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Remédios">
+  <meta name="format-detection" content="telephone=no">
+
+  <title>Lembrete de Remédios</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F766E'/%3E%3Cg transform='translate(32 32) rotate(-40)'%3E%3Crect x='-18' y='-9' width='36' height='18' rx='9' fill='%23FFFFFF'/%3E%3Cpath d='M0 -9 H9 A9 9 0 0 1 9 9 H0 Z' fill='%235EEAD4'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230F766E'/%3E%3Cg transform='translate(90 90) rotate(-40)'%3E%3Crect x='-52' y='-26' width='104' height='52' rx='26' fill='%23FFFFFF'/%3E%3Cpath d='M0 -26 H26 A26 26 0 0 1 26 26 H0 Z' fill='%235EEAD4'/%3E%3C/g%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho fixo com safe-area do iOS -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-group">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7Z"></path>
+              <path d="M8.5 8.5l7 7"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="app-title">Lembrete de Remédios</h1>
+            <p class="app-subtitle" id="header-date-label">Carregando data…</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="btn-enable-alerts"
+          class="alert-toggle-btn"
+          aria-live="polite"
+        >
+          <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+          </svg>
+          <span id="alert-btn-text">Ativar Alertas</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dica discreta para usuários de iPhone/Safari -->
+    <aside id="ios-install-banner" class="ios-banner" role="note" aria-label="Dica para instalar no iPhone" hidden>
+      <div class="ios-banner-content">
+        <span class="ios-banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+        </span>
+        <p class="ios-banner-text">
+          No iPhone, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong> para usar como app.
+        </p>
+      </div>
+      <button type="button" id="btn-dismiss-ios-banner" class="icon-btn icon-btn-subtle" aria-label="Fechar aviso de instalação">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </aside>
+
+    <!-- Conteúdo principal -->
+    <main class="app-main" id="app-main">
+      <!-- ABA 1: HOJE / SELEÇÃO DE DIAS -->
+      <section
+        id="panel-today"
+        class="tab-panel active"
+        role="tabpanel"
+        aria-labelledby="tab-today"
+      >
+        <!-- Faixa horizontal de seleção rápida (15 dias anteriores + hoje) -->
+        <div class="strip-section" aria-label="Seleção rápida dos últimos 16 dias">
+          <div class="strip-header">
+            <span class="strip-title">Últimos 15 dias + Hoje</span>
+            <ul class="status-legend" aria-label="Legenda de status">
+              <li class="legend-item"><span class="legend-dot status-complete" aria-hidden="true"></span>Completo</li>
+              <li class="legend-item"><span class="legend-dot status-partial" aria-hidden="true"></span>Parcial</li>
+              <li class="legend-item"><span class="legend-dot status-pending" aria-hidden="true"></span>Pendente</li>
+            </ul>
+          </div>
+          <div id="day-strip" class="day-strip" role="listbox" aria-label="Escolha um dia para consultar ou registrar"></div>
+        </div>
+
+        <!-- Card de progresso do dia selecionado -->
+        <article class="card summary-card" id="day-summary-card">
+          <div class="summary-top">
+            <div>
+              <p class="summary-eyebrow" id="selected-day-eyebrow">Acompanhamento de hoje</p>
+              <h2 class="summary-title" id="selected-day-title">Hoje</h2>
+            </div>
+            <button type="button" id="btn-back-today" class="pill-btn" hidden>
+              Voltar para Hoje
+            </button>
+          </div>
+
+          <div class="progress-meta">
+            <span class="progress-count" id="progress-count-text">0 de 0 tomados</span>
+            <span class="progress-percent" id="progress-percent-text">0%</span>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            id="day-progress-bar"
+            aria-label="Progresso diário de medicamentos"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="progress-fill" id="day-progress-fill"></div>
+          </div>
+
+          <p class="summary-hint" id="selected-day-hint" hidden>
+            Você está vendo um dia anterior. Qualquer alteração ficará salva exatamente nesta data.
+          </p>
+        </article>
+
+        <!-- Lista de medicamentos do dia -->
+        <div class="section-row">
+          <h3 class="section-heading">Medicamentos do dia</h3>
+          <span class="section-count" id="med-total-badge">0 cadastrados</span>
+        </div>
+
+        <div id="medications-list" class="medications-list" aria-live="polite"></div>
+
+        <!-- Estado vazio -->
+        <div id="empty-state" class="card empty-state" hidden>
+          <div class="empty-illustration" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7Z"></path>
+              <path d="M8.5 8.5l7 7"></path>
+            </svg>
+          </div>
+          <h3 class="empty-title">Nenhum medicamento cadastrado ainda</h3>
+          <p class="empty-description">
+            Cadastre seus remédios com nome, dosagem e horário para acompanhar cada dose e montar seu histórico automático.
+          </p>
+          <button type="button" id="btn-empty-add" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Adicionar primeiro remédio</span>
+          </button>
+        </div>
+
+        <!-- Espaço para não cobrir o último item com o botão flutuante -->
+        <div class="fab-spacer" aria-hidden="true"></div>
+      </section>
+
+      <!-- ABA 2: HISTÓRICO (15 DIAS) -->
+      <section
+        id="panel-history"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-history"
+        hidden
+      >
+        <div class="history-header-card card">
+          <div class="history-header-text">
+            <h2 class="section-main-title">Histórico (15 dias)</h2>
+            <p class="section-subtitle">
+              Resumo automático dos últimos 15 dias anteriores mais hoje.
+            </p>
+          </div>
+          <button type="button" id="btn-copy-report" class="btn btn-primary btn-block-mobile">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copiar Relatório</span>
+          </button>
+        </div>
+
+        <!-- Cards de métricas gerais -->
+        <div class="metrics-grid" id="history-metrics">
+          <article class="metric-card">
+            <span class="metric-label">Adesão geral</span>
+            <strong class="metric-value metric-accent" id="metric-adherence">0%</strong>
+            <span class="metric-detail" id="metric-adherence-detail">0 de 0 doses</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Doses tomadas</span>
+            <strong class="metric-value" id="metric-taken">0</strong>
+            <span class="metric-detail">no período</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Dias completos</span>
+            <strong class="metric-value metric-success" id="metric-complete-days">0</strong>
+            <span class="metric-detail" id="metric-complete-detail">de 16 dias</span>
+          </article>
+        </div>
+
+        <div class="section-row">
+          <h3 class="section-heading">Registro dia a dia</h3>
+          <span class="section-count">Mais recente primeiro</span>
+        </div>
+
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <!-- ABA 3: AJUSTES & BACKUP -->
+      <section
+        id="panel-settings"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-settings"
+        hidden
+      >
+        <div class="card settings-card">
+          <h2 class="section-main-title">Backup e Segurança</h2>
+          <p class="section-subtitle">
+            Todos os dados ficam salvos apenas neste aparelho. Faça uma cópia de segurança antes de trocar de celular ou limpar o navegador.
+          </p>
+
+          <div class="settings-actions">
+            <button type="button" id="btn-export-json" class="btn btn-primary btn-full">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Exportar JSON</span>
+            </button>
+
+            <label for="input-import-json" class="btn btn-secondary btn-full file-btn-label" tabindex="0" role="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Importar JSON</span>
+            </label>
+            <input type="file" id="input-import-json" accept="application/json,.json" class="sr-only">
+          </div>
+
+          <div class="storage-summary" id="storage-summary">
+            Carregando informações locais…
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <h3 class="settings-card-title">Alertas e Som</h3>
+          <p class="section-subtitle" id="notification-status-description">
+            Verificando permissão de notificações…
+          </p>
+          <div class="settings-actions">
+            <button type="button" id="btn-test-alert" class="btn btn-secondary btn-full">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <span>Testar som e alerta na tela</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <h3 class="settings-card-title">Instalar na Tela de Início</h3>
+          <p class="section-subtitle">
+            <strong>iPhone (Safari):</strong> toque no ícone <em>Compartilhar</em> na barra inferior e escolha <em>Adicionar à Tela de Início</em>.<br>
+            <strong>Android (Chrome):</strong> toque no menu (⋮) e selecione <em>Instalar app</em> ou <em>Adicionar à tela inicial</em>.
+          </p>
+          <p class="settings-note">
+            Dica: mantenha o aplicativo aberto em uma aba para receber o som suave e o banner interno nos horários programados.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Botão flutuante para adicionar medicamento (visível na aba Hoje) -->
+    <button type="button" id="fab-add-med" class="fab-btn" aria-label="Adicionar novo medicamento">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Novo remédio</span>
+    </button>
+
+    <!-- Barra de navegação inferior estilo app nativo -->
+    <nav class="bottom-nav" role="tablist" aria-label="Navegação principal">
+      <button
+        type="button"
+        id="tab-today"
+        class="nav-tab active"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-today"
+        data-tab="today"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="m9 16 2 2 4-4"></path>
+        </svg>
+        <span>Hoje</span>
+      </button>
+
+      <button
+        type="button"
+        id="tab-history"
+        class="nav-tab"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-history"
+        data-tab="history"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+          <path d="M12 7v5l4 2"></path>
+        </svg>
+        <span>Histórico</span>
+      </button>
+
+      <button
+        type="button"
+        id="tab-settings"
+        class="nav-tab"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-settings"
+        data-tab="settings"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+        </svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: ADICIONAR / EDITAR MEDICAMENTO -->
+  <div id="med-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="med-modal-title" hidden>
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="med-modal-title" class="modal-title">Adicionar medicamento</h2>
+        <button type="button" class="icon-btn" data-close-modal="med-modal" aria-label="Fechar janela">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="med-form" class="modal-form" novalidate>
+        <input type="hidden" id="med-id">
+
+        <div class="form-field">
+          <label for="med-name">Nome do medicamento <span class="required-mark" aria-hidden="true">*</span></label>
+          <input type="text" id="med-name" name="name" placeholder="Ex.: Losartana" maxlength="80" autocomplete="off" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="med-dosage">Dosagem <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="med-dosage" name="dosage" placeholder="Ex.: 500 mg ou 1 comp." maxlength="40" autocomplete="off" required>
+          </div>
+
+          <div class="form-field form-field-time">
+            <label for="med-time">Horário <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="time" id="med-time" name="time" required>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="med-notes">Observação <span class="optional-label">(opcional)</span></label>
+          <textarea id="med-notes" name="notes" rows="2" maxlength="160" placeholder="Ex.: tomar após o café da manhã"></textarea>
+        </div>
+
+        <p id="med-form-error" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="submit" id="btn-save-med" class="btn btn-primary btn-full">
+            Salvar medicamento
+          </button>
+          <button type="button" id="btn-delete-from-modal" class="btn btn-danger-outline btn-full" hidden>
+            Excluir medicamento
+          </button>
+          <button type="button" class="btn btn-ghost btn-full" data-close-modal="med-modal">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ALERTA INTERNO NA HORA DO REMÉDIO -->
+  <div id="due-alert-modal" class="modal-backdrop modal-backdrop-urgent" role="alertdialog" aria-modal="true" aria-labelledby="due-alert-title" aria-describedby="due-alert-desc" hidden>
+    <div class="modal-sheet alert-sheet">
+      <div class="alert-pulse-ring" aria-hidden="true">
+        <div class="alert-bell-badge">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+          </svg>
+        </div>
+      </div>
+
+      <p class="alert-eyebrow" id="due-alert-queue">Hora do seu medicamento</p>
+      <h2 id="due-alert-title" class="alert-med-name">Medicamento</h2>
+      <p id="due-alert-desc" class="alert-med-details">Dosagem • 08:00</p>
+      <p id="due-alert-notes" class="alert-med-notes" hidden></p>
+
+      <div class="alert-actions">
+        <button type="button" id="btn-alert-take" class="btn btn-success btn-xl btn-full">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>Tomei</span>
+        </button>
+
+        <button type="button" id="btn-alert-snooze" class="btn btn-warning-soft btn-xl btn-full">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Adiar 10 min</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAÇÃO REUTILIZÁVEL -->
+  <div id="confirm-modal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" hidden>
+    <div class="modal-sheet confirm-sheet">
+      <h2 id="confirm-title" class="modal-title">Confirmar ação</h2>
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-accept" class="btn btn-danger btn-full">Confirmar</button>
+        <button type="button" id="btn-confirm-cancel" class="btn btn-secondary btn-full">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST DE FEEDBACK -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
